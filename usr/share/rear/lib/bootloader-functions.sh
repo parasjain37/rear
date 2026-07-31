@@ -596,6 +596,15 @@ function create_grub2_cfg {
     local grub2_default_menu_entry="$GRUB2_DEFAULT_BOOT"
     test "$grub2_default_menu_entry" || grub2_default_menu_entry="chainloader"
 
+    # NOTE: ISO_DEFAULT automatic -> rear_automatic / Option B OUTPUT=ISO gating
+    # is deferred until after post-3597 structure is verified. For now only select 'rear'.
+    case "$ISO_DEFAULT" in
+      (automatic|manual)
+          grub2_default_menu_entry="rear"
+          ;;
+      # boothd / empty: keep GRUB2_DEFAULT_BOOT (usually chainloader)
+    esac
+
     local grub2_timeout="$GRUB2_TIMEOUT"
     test "$grub2_timeout" || grub2_timeout=300
 
@@ -667,6 +676,7 @@ menuentry "Relax-and-Recover" --id=rear {
     initrd $grub2_initrd
 }
 EOF
+    # End of function create_grub2_rear_boot_entry
     }
 
     function create_grub2_boot_next_entry {
