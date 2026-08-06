@@ -596,6 +596,9 @@ function create_grub2_cfg {
     local grub2_default_menu_entry="$GRUB2_DEFAULT_BOOT"
     test "$grub2_default_menu_entry" || grub2_default_menu_entry="chainloader"
 
+    local grub2_timeout="$GRUB2_TIMEOUT"
+    test "$grub2_timeout" || grub2_timeout=300
+
     # NOTE: ISO_DEFAULT automatic -> rear_automatic / Option B OUTPUT=ISO gating
     # is deferred until after post-3597 structure is verified. For now only select 'rear'.
     case "$ISO_DEFAULT" in
@@ -604,9 +607,6 @@ function create_grub2_cfg {
           ;;
       # boothd / empty: keep GRUB2_DEFAULT_BOOT (usually chainloader)
     esac
-
-    local grub2_timeout="$GRUB2_TIMEOUT"
-    test "$grub2_timeout" || grub2_timeout=300
 
     local root_uuid=$( get_root_disk_UUID )
     test -b /dev/disk/by-uuid/$root_uuid || Error "root_uuid device '/dev/disk/by-uuid/$root_uuid' is no block device"
