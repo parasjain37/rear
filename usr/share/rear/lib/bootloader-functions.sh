@@ -599,14 +599,25 @@ function create_grub2_cfg {
     local grub2_timeout="$GRUB2_TIMEOUT"
     test "$grub2_timeout" || grub2_timeout=300
 
-    # NOTE: ISO_DEFAULT automatic -> rear_automatic / Option B OUTPUT=ISO gating
-    # is deferred until after post-3597 structure is verified. For now only select 'rear'.
-    case "$ISO_DEFAULT" in
-      (automatic|manual)
-          grub2_default_menu_entry="rear"
-          ;;
-      # boothd / empty: keep GRUB2_DEFAULT_BOOT (usually chainloader)
-    esac
+    # Honor ISO_DEFAULT / ISO_RECOVER_MODE for GRUB2 only when OUTPUT=ISO (not USB).
+    if [ "$OUTPUT" = "ISO" ] ; then
+        case "$ISO_DEFAULT" in
+            (automatic)
+                grub2_default_menu_entry="rear_automatic"
+                # Match SYSLINUX automatic timeout (5s) unless user set GRUB2_TIMEOUT.
+                if test -n "$GRUB2_TIMEOUT" && test "$GRUB2_TIMEOUT" != "$USER_INPUT_TIMEOUT" ; then
+                    grub2_timeout="$GRUB2_TIMEOUT"
+                else
+                    grub2_timeout=5
+                fi
+                ;;
+            (manual)
+                grub2_default_menu_entry="rear"
+                ;;
+            # boothd / empty: keep GRUB2_DEFAULT_BOOT (usually chainloader)
+        esac
+    fi
+
 
     local root_uuid=$( get_root_disk_UUID )
     test -b /dev/disk/by-uuid/$root_uuid || Error "root_uuid device '/dev/disk/by-uuid/$root_uuid' is no block device"
@@ -676,6 +687,19 @@ menuentry "Relax-and-Recover" --id=rear {
     initrd $grub2_initrd
 }
 EOF
+        # Automatic entry only for OUTPUT=ISO (does not affect USB+GRUB2).
+        if [ "$OUTPUT" = "ISO" ] ; then
+            cat << EOF
+menuentry "Automatic Relax-and-Recover" --id=rear_automatic {
+    insmod gzio
+    insmod xzio
+    echo 'Loading kernel $grub2_kernel ...'
+    linux $grub2_kernel root=UUID=$root_uuid $KERNEL_CMDLINE auto_recover $ISO_RECOVER_MODE
+    echo 'Loading initial ramdisk $grub2_initrd ...'
+    initrd $grub2_initrd
+}
+EOF
+        fi
     # End of function create_grub2_rear_boot_entry
     }
 
